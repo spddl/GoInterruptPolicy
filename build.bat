@@ -17,7 +17,8 @@ IF exist %filename%.exe (
 
 : Build https://golang.org/cmd/go/
 @REM go build -tags debug -buildvcs=false -o %filename%_debug.exe
-go build -ldflags="-w -s -H windowsgui" -o %filename%.exe
+@REM go build -trimpath -ldflags="-w -s -H windowsgui" -o %filename%.exe
+go build -trimpath -ldflags="-w -s" -o %filename%.exe
 
 FOR /F "usebackq" %%A IN ('%filename%.exe') DO SET /A size=%%~zA
 SET /A diffSize = %size% - %beforeSize%

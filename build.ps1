@@ -25,12 +25,12 @@ if ($version -eq "") {
     $versionNumber = "$major.$minor.$patch.$build"
 }
 
-if ($rest -ne "") {
+if ($null -ne $rest) {
     $versionNumber = $versionNumber + "_" + $rest -Join '_'
 }
 
 # https://github.com/josephspurrier/goversioninfo#command-line-flags
-goversioninfo `
+goversioninfo -64 `
     -file-version="$versionNumber" `
     -ver-major="$major" `
     -ver-minor="$minor" `
@@ -43,7 +43,7 @@ goversioninfo `
     -product-ver-build="$build"
 
 while ($true) {
-    Clear-Host
+    # Clear-Host
 
     go-critic check -enableAll -disable "#experimental,#opinionated,#commentedOutCode" ./... 2>$null
 
@@ -58,8 +58,7 @@ while ($true) {
     #   -s disable symbol table
     #   -H set header type
     #   -X add string value definition of the form importpath.name=value
-    go build -o "${filename}_debug.exe" -tags debug -buildvcs=false
-    go build -o $filename`.exe -trimpath -ldflags "-w -s -H windowsgui -X main.Version=$versionNumber"
+    go build -o $filename`.exe -trimpath -ldflags "-w -s -X main.Version=$versionNumber"
 
     $size = (Get-Item "$filename.exe").Length
     $diffSize = $size - $beforeSize
