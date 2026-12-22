@@ -9,7 +9,7 @@
 
 I just tried to create a better version of the "Interrupt Affinity Policy" and "MSI Mode" Tool
 
-![screenshot](https://github.com/user-attachments/assets/61818056-4b6c-4ee7-84cb-4226f3660ca3)
+![screenshot](https://github.com/user-attachments/assets/522292a5-1e43-458e-b645-7e9d03e6cf30)
 
 ## Features
 - Change device policy, priority, MSI mode and MSI limit, for one or several devices at once
