@@ -7,10 +7,11 @@ import (
 
 	"github.com/tailscale/walk"
 	"github.com/tailscale/win"
+	"golang.org/x/sys/windows"
 )
 
 var (
-	devmgr         = syscall.NewLazyDLL("devmgr.dll")
+	devmgr         = windows.NewLazySystemDLL("devmgr.dll")
 	procDeviceProp = devmgr.NewProc("DeviceProperties_RunDLLW")
 )
 
@@ -26,7 +27,7 @@ func showDeviceProperties(hwnd win.HWND, deviceID string) {
 		win.SW_SHOWNORMAL,
 	)
 	if ret == 0 {
-		walk.MsgBox(nil, "ShowDeviceProperties Error", err.Error(), walk.MsgBoxIconError)
+		walk.MsgBox(nil, T("ShowDeviceProperties Error"), err.Error(), walk.MsgBoxIconError)
 		fmt.Printf("%v\n", err)
 	}
 }

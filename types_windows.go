@@ -49,27 +49,6 @@ type DevInfoData struct {
 	_         uintptr
 }
 
-// // DevInfoListDetailData is a structure for detailed information on a device information set (used for SetupDiGetDeviceInfoListDetail which supercedes the functionality of SetupDiGetDeviceInfoListClass).
-// type DevInfoListDetailData struct {
-// 	size                uint32
-// 	ClassGUID           windows.GUID
-// 	RemoteMachineHandle windows.Handle
-// 	remoteMachineName   [SP_MAX_MACHINENAME_LENGTH]uint16
-// }
-
-// func (data *DevInfoListDetailData) GetRemoteMachineName() string {
-// 	return windows.UTF16ToString(data.remoteMachineName[:])
-// }
-
-// func (data *DevInfoListDetailData) SetRemoteMachineName(remoteMachineName string) error {
-// 	str, err := syscall.UTF16FromString(remoteMachineName)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	copy(data.remoteMachineName[:], str)
-// 	return nil
-// }
-
 // DI_FUNCTION is function type for device installer
 type DI_FUNCTION uint32
 
@@ -120,7 +99,7 @@ type DevInstallParams struct {
 	size                     uint32
 	Flags                    DI_FLAGS
 	FlagsEx                  DI_FLAGSEX
-	hwndParent               uintptr
+	HwndParent               uintptr
 	InstallMsgHandler        uintptr
 	InstallMsgHandlerContext uintptr
 	FileQueue                HSPFILEQ
@@ -232,7 +211,11 @@ func MakeClassInstallHeader(installFunction DI_FUNCTION) *ClassInstallHeader {
 type DICS_STATE uint32
 
 const (
+	DICS_ENABLE     DICS_STATE = 0x00000001 // The device is being enabled.
+	DICS_DISABLE    DICS_STATE = 0x00000002 // The device is being disabled.
 	DICS_PROPCHANGE DICS_STATE = 0x00000003 // The properties of the device have changed.
+	DICS_START      DICS_STATE = 0x00000004 // The device is being started.
+	DICS_STOP       DICS_STATE = 0x00000005 // The device is being stopped.
 )
 
 // DICS_FLAG specifies the scope of a device property change
@@ -273,6 +256,7 @@ type SPDRP uint32
 
 const (
 	SPDRP_DEVICEDESC                  SPDRP = 0x00000000 // DeviceDesc (R/W)
+	SPDRP_HARDWAREID                  SPDRP = 0x00000001 // HardwareID (R/W)
 	SPDRP_CONFIGFLAGS                 SPDRP = 0x0000000A // ConfigFlags (R/W)
 	SPDRP_FRIENDLYNAME                SPDRP = 0x0000000C // FriendlyName (R/W)
 	SPDRP_LOCATION_INFORMATION        SPDRP = 0x0000000D // LocationInformation (R/W)

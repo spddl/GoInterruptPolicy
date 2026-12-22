@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/hex"
 	"log"
+	"slices"
 	"strconv"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -13,29 +15,93 @@ import (
 // https://www.digitalocean.com/community/tutorials/using-ldflags-to-set-version-information-for-go-applications
 var Version = "development"
 
-type Device struct {
-	Idata               DevInfoData
-	reg                 registry.Key
-	IrqPolicy           int32
-	DeviceDesc          string
-	DeviceIDs           []string
-	DevObjName          string
-	Driver              string
-	LocationInformation string
-	FriendlyName        string
-	Class               string
-	IRQLanes            []string
+type ChildInfo struct {
+	DevInst      uint32
+	Parent       uint32 // parent device (DevInst)
+	DisplayName  string
+	DeviceDesc   string
+	FriendlyName string
+	Mfg          string
+	Class        string
+	DeviceID     string
+	IconHandle   windows.Handle
+	IsDisabled   bool
+	CanDisable   bool
+}
 
-	// AffinityPolicy
+func (c *ChildInfo) ResolveDisplayName() string {
+	if c.FriendlyName != "" {
+		return c.FriendlyName
+	}
+	if c.DeviceDesc != "" {
+		return c.DeviceDesc
+	}
+	if c.Mfg != "" {
+		return c.Mfg
+	}
+	return c.Class
+}
+
+type Device struct {
+	DeviceID              string
+	IRQLanes              []uint32
+	DeviceDesc            string
+	DevObjName            string
+	Driver                string
+	Service               string   // name of the driver service (SPDRP_SERVICE)
+	IRQAffinity           []uint64 // affinity assigned by the system per IRQ resource (monitor only)
+	PolicyChanged         bool     // policy was changed since the measurement started (monitor only)
+	Module                string   // driver file name from Services\<Service>\ImagePath (lower case)
+	LocationInformation   string
+	FriendlyName          string
+	Class                 string   // class including child classes, e.g. "Net (NetService)"
+	BaseClass             string   // class of the device itself
+	ChildClasses          []string // classes of all child devices
+	Children              []ChildInfo
+	ConnectedDevices      string
+	ChildSearchText       string
+	Idata                 DevInfoData
+	reg                   registry.Key
+	IconHandle            windows.Handle
+	AssignmentSetOverride Bits
+	InterruptTypeMap      Bits
+	IrqPolicy             int32
 	DevicePolicy          uint32
 	DevicePriority        uint32
-	AssignmentSetOverride Bits
+	MsiSupported          uint32
+	MessageNumberLimit    uint32
+	MaxMSILimit           uint32
+	HasSharedIRQ          bool
+	IsDisabled            bool
+	CanDisable            bool
+}
 
-	// MessageSignaledInterruptProperties
-	MsiSupported       uint32
-	MessageNumberLimit uint32
-	MaxMSILimit        uint32
-	InterruptTypeMap   Bits
+func (d *Device) UpdateConnectedDevices() {
+	var names []string
+	var searchTerms []string
+	for _, c := range d.Children {
+		name := c.DisplayName
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+		if c.DeviceDesc != "" {
+			searchTerms = append(searchTerms, strings.ToLower(c.DeviceDesc))
+		}
+		if c.FriendlyName != "" {
+			searchTerms = append(searchTerms, strings.ToLower(c.FriendlyName))
+		}
+		if c.Mfg != "" {
+			searchTerms = append(searchTerms, strings.ToLower(c.Mfg))
+		}
+		if c.Class != "" {
+			searchTerms = append(searchTerms, strings.ToLower(c.Class))
+		}
+		if c.DeviceID != "" {
+			searchTerms = append(searchTerms, strings.ToLower(c.DeviceID))
+		}
+	}
+	d.ConnectedDevices = strings.Join(names, ", ")
+	d.ChildSearchText = strings.Join(searchTerms, " ")
 }
 
 func (d *Device) getInstanceID() (string, error) {
@@ -57,6 +123,10 @@ const (
 	IrqPolicySpecifiedProcessors                      // 4
 	IrqPolicySpreadMessagesAcrossAllProcessors        // 5
 )
+
+// msiLimitMixed is used in the policy dialog for differing MSI limits with a multi-selection:
+// without input every device keeps its own value.
+const msiLimitMixed = ^uint32(0)
 
 const (
 	MSI_Off uint32 = iota
@@ -87,9 +157,14 @@ func init() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 
 	sysInfo = GetSystemInfo()
-	CPUMap = make(map[Bits]string, sysInfo.NumberOfProcessors)
+	// AssignmentSetOverride applies to processor group 0, whereas GetSystemInfo counts the current group.
+	count := int(windows.GetActiveProcessorCount(0))
+	if count == 0 {
+		count = int(sysInfo.NumberOfProcessors)
+	}
+	CPUMap = make(map[Bits]string, count)
 	var index Bits = 1
-	for i := 0; i < int(sysInfo.NumberOfProcessors); i++ {
+	for i := range count {
 		indexString := strconv.Itoa(i)
 		CPUMap[index] = indexString
 		CPUBits = append(CPUBits, index)

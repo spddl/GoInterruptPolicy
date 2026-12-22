@@ -107,3 +107,99 @@ func SetupDiGetDeviceInstallParams(deviceInfoSet DevInfo, deviceInfoData *DevInf
 
 	return params, setupDiGetDeviceInstallParams(deviceInfoSet, deviceInfoData, params)
 }
+
+var (
+	procSetupDiCreateDeviceInfoList = modSetupapi.NewProc("SetupDiCreateDeviceInfoList")
+	procSetupDiOpenDeviceInfo       = modSetupapi.NewProc("SetupDiOpenDeviceInfoW")
+)
+
+func SetupDiCreateDeviceInfoList(classGuid *windows.GUID, hwndParent uintptr) (DevInfo, error) {
+	r0, _, e1 := procSetupDiCreateDeviceInfoList.Call(
+		uintptr(unsafe.Pointer(classGuid)),
+		hwndParent,
+	)
+	if DevInfo(r0) == DevInfo(windows.InvalidHandle) {
+		return DevInfo(windows.InvalidHandle), e1
+	}
+	return DevInfo(r0), nil
+}
+
+func SetupDiOpenDeviceInfo(deviceInfoSet DevInfo, deviceInstanceID string, hwndParent uintptr, openFlags uint32, devInfoData *DevInfoData) error {
+	// Convert the Go string to a C-compatible UTF-16 pointer
+	pDeviceID, err := windows.UTF16PtrFromString(deviceInstanceID)
+	if err != nil {
+		return err
+	}
+
+	r1, _, e1 := procSetupDiOpenDeviceInfo.Call(
+		uintptr(deviceInfoSet),
+		uintptr(unsafe.Pointer(pDeviceID)), // must point to the UTF-16 array
+		hwndParent,
+		uintptr(openFlags),
+		uintptr(unsafe.Pointer(devInfoData)),
+	)
+
+	if r1 == 0 {
+		// e1 is always set if r1 == 0 (FALSE)
+		return e1
+	}
+	return nil
+}
+
+var (
+	procSetupDiLoadDeviceIcon = modsetupapi.NewProc("SetupDiLoadDeviceIcon")
+)
+
+// SetupDiLoadDeviceIcon loads the icon of a specific device.
+func LoadDeviceIcon(devInfoSet DevInfo, devInfoData *DevInfoData, cxIcon, cyIcon uint32) (windows.Handle, error) {
+	if h, ok := lookupDeviceIcon(devInfoData.DevInst); ok {
+		if h == 0 {
+			return 0, errNoDeviceIcon
+		}
+		return h, nil
+	}
+
+	var hIcon windows.Handle
+	// Parameters: handle, DeviceInfoData, width, height, flags (0), address of the icon handle
+	ret, _, err := procSetupDiLoadDeviceIcon.Call(
+		uintptr(devInfoSet),
+		uintptr(unsafe.Pointer(devInfoData)),
+		uintptr(cxIcon),
+		uintptr(cyIcon),
+		0,
+		uintptr(unsafe.Pointer(&hIcon)),
+	)
+
+	// ret is TRUE (1) on success
+	if ret == 0 {
+		storeDeviceIcon(devInfoData.DevInst, 0)
+		return 0, err
+	}
+	storeDeviceIcon(devInfoData.DevInst, hIcon)
+	return hIcon, nil
+}
+
+var (
+	procSetupDiGetDeviceInterfaceDetailW = modsetupapi.NewProc("SetupDiGetDeviceInterfaceDetailW")
+)
+
+type SpDevInterfaceData struct {
+	CbSize             uint32
+	InterfaceClassGuid windows.GUID
+	Flags              uint32
+	Reserved           uintptr
+}
+
+func SetupDiGetDeviceInterfaceDetail(devInfoSet syscall.Handle, dintfdata *SpDevInterfaceData, detail *uint16, detailSize uint32, reqsize *uint32, devInfData *DevInfoData) (err error) {
+	r1, _, e1 := syscall.SyscallN(procSetupDiGetDeviceInterfaceDetailW.Addr(), uintptr(devInfoSet), uintptr(unsafe.Pointer(dintfdata)), uintptr(unsafe.Pointer(detail)), uintptr(detailSize), uintptr(unsafe.Pointer(reqsize)), uintptr(unsafe.Pointer(devInfData)))
+
+	if r1 == 0 {
+		if e1 != 0 {
+			err = error(e1)
+		} else {
+			err = syscall.EINVAL
+		}
+	}
+
+	return err
+}

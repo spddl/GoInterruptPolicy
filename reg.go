@@ -40,6 +40,24 @@ func GetDWORDuint32Value(key registry.Key, name string) uint32 {
 	return btoi32(buf)
 }
 
+// ServiceModule returns the file name (lower case, e.g. "stornvme.sys")
+// from HKLM\SYSTEM\CurrentControlSet\Services\<service>\ImagePath.
+// If no ImagePath is set, the service name + ".sys" is assumed.
+func ServiceModule(service string) string {
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+service, registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer key.Close()
+
+	imagePath := GetStringValue(key, "ImagePath")
+	if imagePath == "" {
+		return strings.ToLower(service) + ".sys"
+	}
+	imagePath = strings.ReplaceAll(imagePath, "/", `\`)
+	return strings.ToLower(imagePath[strings.LastIndex(imagePath, `\`)+1:])
+}
+
 func (d *Device) setMSIMode(item *Device) (changed bool) {
 	var k registry.Key
 	var err error
@@ -47,6 +65,7 @@ func (d *Device) setMSIMode(item *Device) (changed bool) {
 	switch item.MsiSupported {
 	case MSI_Off:
 		d.MsiSupported = MSI_Off
+		d.MessageNumberLimit = 0
 		k, err = registry.OpenKey(d.reg, `Interrupt Management\MessageSignaledInterruptProperties`, registry.ALL_ACCESS)
 		if err != nil {
 			log.Println(err)
@@ -90,20 +109,20 @@ func (d *Device) setAffinityPolicy(item *Device) (changed bool) {
 	var k registry.Key
 	var err error
 	if item.DevicePolicy == 0 && item.DevicePriority == 0 {
+		wasCustom := d.DevicePolicy != 0 || d.DevicePriority != 0 || d.AssignmentSetOverride != ZeroBit
 		d.DevicePolicy = 0
 		d.DevicePriority = 0
 		d.AssignmentSetOverride = ZeroBit
 		k, err = registry.OpenKey(d.reg, `Interrupt Management\Affinity Policy`, registry.ALL_ACCESS)
-		if err != nil {
-			log.Println(err)
-			return
+		if err == nil {
+			k.Close()
+			if err := registry.DeleteKey(d.reg, `Interrupt Management\Affinity Policy`); err != nil {
+				log.Println(err)
+			}
+			changed = true
+		} else if wasCustom {
+			changed = true
 		}
-		defer k.Close()
-
-		if err := registry.DeleteKey(d.reg, `Interrupt Management\Affinity Policy`); err != nil {
-			log.Println(err)
-		}
-		changed = true
 	} else {
 		k, _, err = registry.CreateKey(d.reg, `Interrupt Management\Affinity Policy`, registry.ALL_ACCESS)
 		if err != nil {
@@ -167,13 +186,14 @@ func generalizeControlSet(regPath string) string {
 func OpenRegistry(dlg walk.Form, reg registry.Key) {
 	regPath, err := GetRegistryLocation(uintptr(reg))
 	if err != nil {
-		walk.MsgBox(dlg, "NtQueryKey Error", err.Error(), walk.MsgBoxIconError)
+		walk.MsgBox(dlg, T("NtQueryKey Error"), err.Error(), walk.MsgBoxIconError)
+		return
 	}
 
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Applets\Regedit`, registry.SET_VALUE)
 	if err != nil {
-		walk.MsgBox(dlg, "Registry Error", err.Error(), walk.MsgBoxIconError)
-		log.Fatal(err)
+		walk.MsgBox(dlg, T("Registry Error"), err.Error(), walk.MsgBoxIconError)
+		return
 	}
 	defer k.Close()
 

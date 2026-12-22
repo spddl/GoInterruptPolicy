@@ -72,54 +72,6 @@ func SetupDiDestroyDeviceInfoList(deviceInfoSet DevInfo) (err error) {
 	return
 }
 
-// func SetupDiBuildDriverInfoList(deviceInfoSet DevInfo, deviceInfoData *DevInfoData, driverType SPDIT) (err error) {
-// 	r1, _, e1 := syscall.SyscallN(procSetupDiBuildDriverInfoList.Addr(), uintptr(deviceInfoSet), uintptr(unsafe.Pointer(deviceInfoData)), uintptr(driverType))
-// 	if r1 == 0 {
-// 		if e1 != 0 {
-// 			err = errnoErr(e1)
-// 		} else {
-// 			err = syscall.EINVAL
-// 		}
-// 	}
-// 	return
-// }
-
-// func SetupDiCancelDriverInfoSearch(deviceInfoSet DevInfo) (err error) {
-// 	r1, _, e1 := syscall.SyscallN(procSetupDiCancelDriverInfoSearch.Addr(), uintptr(deviceInfoSet))
-// 	if r1 == 0 {
-// 		if e1 != 0 {
-// 			err = errnoErr(e1)
-// 		} else {
-// 			err = syscall.EINVAL
-// 		}
-// 	}
-// 	return
-// }
-
-// func SetupDiSetSelectedDriver(deviceInfoSet DevInfo, deviceInfoData *DevInfoData, driverInfoData *DrvInfoData) (err error) {
-// 	r1, _, e1 := syscall.SyscallN(procSetupDiSetSelectedDriverW.Addr(), uintptr(deviceInfoSet), uintptr(unsafe.Pointer(deviceInfoData)), uintptr(unsafe.Pointer(driverInfoData)))
-// 	if r1 == 0 {
-// 		if e1 != 0 {
-// 			err = errnoErr(e1)
-// 		} else {
-// 			err = syscall.EINVAL
-// 		}
-// 	}
-// 	return
-// }
-
-// func SetupDiDestroyDriverInfoList(deviceInfoSet DevInfo, deviceInfoData *DevInfoData, driverType SPDIT) (err error) {
-// 	r1, _, e1 := syscall.SyscallN(procSetupDiDestroyDriverInfoList.Addr(), uintptr(deviceInfoSet), uintptr(unsafe.Pointer(deviceInfoData)), uintptr(driverType))
-// 	if r1 == 0 {
-// 		if e1 != 0 {
-// 			err = errnoErr(e1)
-// 		} else {
-// 			err = syscall.EINVAL
-// 		}
-// 	}
-// 	return
-// }
-
 func SetupDiCallClassInstaller(installFunction DI_FUNCTION, deviceInfoSet DevInfo, deviceInfoData *DevInfoData) (err error) {
 	r1, _, e1 := syscall.SyscallN(
 		procSetupDiCallClassInstaller.Addr(),
