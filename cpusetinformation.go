@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"sort"
 )
 
@@ -93,6 +92,9 @@ func (cs *CpuSets) Init() {
 	var lastEfficiencyClass, lastLevelCache, lastNumaNodeIndex byte
 	for i := 0; i < int(uint32(len(SystemCpuSets))/SystemCpuSets[0].Size); i++ {
 		cpu := SystemCpuSets[i].CpuSet()
+		if cpu.Group != 0 {
+			continue // the affinity mask only covers the 64 CPUs of group 0; indices repeat in every group
+		}
 		cs.CPU = append(cs.CPU, CpuSet{
 			Id:                    cpu.Id,
 			CoreIndex:             cpu.CoreIndex,
@@ -102,7 +104,7 @@ func (cs *CpuSets) Init() {
 			NumaNodeIndex:         cpu.NumaNodeIndex,
 		})
 
-		fmt.Printf("(%02d) [%d/%x] %02d/%02d Eff%d CCD%d NUMA%d\n", i, cpu.Id, cpu.Id, cpu.CoreIndex, cpu.LogicalProcessorIndex, cpu.EfficiencyClass, cpu.LastLevelCacheIndex, cpu.NumaNodeIndex)
+		// fmt.Printf("(%02d) [%d/%x] %02d/%02d Eff%d CCD%d NUMA%d\n", i, cpu.Id, cpu.Id, cpu.CoreIndex, cpu.LogicalProcessorIndex, cpu.EfficiencyClass, cpu.LastLevelCacheIndex, cpu.NumaNodeIndex)
 
 		cs.CoreLayout.add(int(cpu.NumaNodeIndex), int(cpu.LastLevelCacheIndex), int(cpu.EfficiencyClass), int(cpu.CoreIndex), int(cpu.LogicalProcessorIndex))
 

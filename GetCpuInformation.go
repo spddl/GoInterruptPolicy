@@ -17,7 +17,7 @@ func GetCpuInformation() []SYSTEM_CPU_SET_INFORMATION {
 
 	SystemCpuSets = make([]SYSTEM_CPU_SET_INFORMATION, length)
 	if GetSystemCpuSetInformation(&SystemCpuSets[0], uint32(length), &length, uintptr(hProcess), 0) != 1 {
-		log.Println("err")
+		log.Println("GetSystemCpuSetInformation Err:", windows.GetLastError())
 	}
 	return SystemCpuSets
 }

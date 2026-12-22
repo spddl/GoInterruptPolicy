@@ -2,12 +2,33 @@
 
 package main
 
-import "github.com/intel-go/cpuid"
+import (
+	"log"
+	"sync"
+
+	"golang.org/x/sys/windows/registry"
+)
+
+// cpuVendor returns the CPUID vendor string as recorded by Windows at boot.
+var cpuVendor = sync.OnceValue(func() string {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, registry.QUERY_VALUE)
+	if err != nil {
+		log.Println(err)
+		return ""
+	}
+	defer k.Close()
+
+	vendor, _, err := k.GetStringValue("VendorIdentifier")
+	if err != nil {
+		log.Println(err)
+	}
+	return vendor
+})
 
 func isAMD() bool {
-	return cpuid.VendorIdentificatorString == "AuthenticAMD"
+	return cpuVendor() == "AuthenticAMD"
 }
 
 func isIntel() bool {
-	return cpuid.VendorIdentificatorString == "GenuineIntel"
+	return cpuVendor() == "GenuineIntel"
 }

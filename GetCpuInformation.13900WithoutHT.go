@@ -2,10 +2,10 @@
 
 package main
 
-import "log"
+import "fmt"
 
 func GetCpuInformation() []SYSTEM_CPU_SET_INFORMATION {
-	log.Println("Intel i9 13900 Without HT")
+	fmt.Println("Intel i9 13900 Without HT")
 	size := 0x20 * 64
 	cpuSet := make([]SYSTEM_CPU_SET_INFORMATION, size)
 	cpuSet[0].Size = 32
